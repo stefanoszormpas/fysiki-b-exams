@@ -5,14 +5,29 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Φυσική Β΄ Λυκείου — Επαναληπτικό quiz</title>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<script>
+window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] }, output: { linebreaks: { inline: true, width: '100%' }, displayOverflow: 'linebreak' }, startup: { typeset: false } };
+</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@4.1.3/tex-chtml.js" async></script>
 <script src="config.js?v=3"></script>
 <script>
 (function () { var id = (new URLSearchParams(location.search).get('quiz') || 'epan-dec').replace(/[^a-z0-9-]/g, '');
-  document.write('<script src="quizzes/' + id + '.js?v=1"><\/script>'); })();
+  document.write('<script src="quizzes/' + id + '.js?v=2"><\/script>'); })();
 </script>
 <style>
   :root { --ink:#1d2433; --muted:#5d6678; --line:#dfe3ea; --accent:#1f5fa8; --bg:#f6f7f9; --ok:#1e7f4f; --okbg:#e8f5ee; --bad:#b3261e; --badbg:#fdecea; }
+  @font-face { font-family: 'Comic Relief'; src: url('fonts/ComicRelief-Regular.ttf') format('truetype'); font-display: swap; }
   * { box-sizing: border-box; }
+  .figwrap { float:right; width:min(300px, 46%); margin:2px 0 8px 14px; }
+  .figwrap.grp { float:none; width:min(340px, 100%); margin:6px auto 10px; display:block; }
+  svg.fig { width:100%; height:auto; display:block; }
+  svg.fig text { font-family:'Comic Relief','Comic Neue','Comic Sans MS',cursive; }
+  .q::after { content:''; display:block; clear:both; }
+  @media (max-width: 560px) {
+    .figwrap { float:none; width:min(260px, 100%); margin:8px auto; }
+    .q { display:flex; flex-direction:column; } .q > * { order:3; } .q > .stem { order:1; } .q > .figwrap { order:2; }
+  }
+  mjx-container { font-size: 105% !important; }
   body { margin:0; font-family: Inter, system-ui, sans-serif; color:var(--ink); background:var(--bg); }
   header { position: sticky; top:0; z-index:5; background:#fff; border-bottom:1px solid var(--line); padding:10px 16px; display:flex; align-items:center; justify-content:space-between; gap:12px; }
   header .brand { font-weight:700; font-size:15px; }
@@ -77,6 +92,9 @@
   S.answers = S.answers || {}; S.attempts = S.attempts || [];
 
   function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+  /* κείμενο με LaTeX: ασφαλές HTML, αλλά τα \( \) μένουν για το MathJax (< > μέσα σε math → \lt \gt) */
+  function tx(s) { return esc(String(s).replace(/\\\(([\s\S]*?)\\\)/g, (m, b) => '\\(' + b.replace(/</g, '\\lt ').replace(/>/g, '\\gt ') + '\\)')); }
+  function typeset() { if (window.MathJax && MathJax.typesetPromise) { MathJax.typesetClear && MathJax.typesetClear([root]); MathJax.typesetPromise([root]).catch(() => {}); } else setTimeout(typeset, 300); }
   if (!QZ) { root.innerHTML = '<div class="card"><h2>Δεν βρέθηκε το quiz.</h2></div>'; return; }
   document.getElementById('hdr-sub').textContent = QZ.title;
   const ALL = []; QZ.sections.forEach(s => s.groups.forEach(g => g.items.forEach(q => ALL.push(q))));
@@ -92,7 +110,7 @@
     root.innerHTML = `
       <div class="card">
         <h1>${esc(QZ.title)}</h1>
-        <div class="muted" style="margin-bottom:14px">${esc(QZ.subtitle)}</div>
+        <div class="muted" style="margin-bottom:14px">${tx(QZ.subtitle)}</div>
         <p>Το quiz έχει <b>${ALL.length} ερωτήσεις</b> πολλαπλής επιλογής και Σωστό/Λάθος, χωρίς χρονικό όριο.</p>
         <ul class="help" style="line-height:1.7">
           <li>Λύνεις στο τετράδιό σου και εδώ διαλέγεις την απάντηση. Στις ερωτήσεις τύπου Θέμα Β γράφεις την αιτιολόγηση στο τετράδιο.</li>
@@ -119,14 +137,15 @@
   /* ---------- Quiz (και αποτελέσματα, αν res) ---------- */
   function renderQuiz(res) {
     const R = {}; if (res) (res.items || []).forEach(it => R[it.id] = it);
-    let html = `<div class="card"><h1>${esc(QZ.title)}</h1><div class="muted">${esc(QZ.subtitle)} · ${esc(S.name)}${S.tmima ? ' · ' + esc(S.tmima) : ''}</div></div>`;
+    let html = `<div class="card"><h1>${esc(QZ.title)}</h1><div class="muted">${tx(QZ.subtitle)} · ${esc(S.name)}${S.tmima ? ' · ' + esc(S.tmima) : ''}</div></div>`;
     if (res) html += summaryCard(res);
     QZ.sections.forEach(sec => {
       html += `<div class="card"><h2 class="sec-title">${esc(sec.title)}</h2>`;
-      (sec.intro || []).forEach(t => html += `<p class="intro">${esc(t)}</p>`);
+      (sec.intro || []).forEach(t => html += `<p class="intro">${tx(t)}</p>`);
       sec.groups.forEach(g => {
         if (g.title) html += `<h3>${esc(g.title)}</h3>`;
-        g.intro.forEach(t => html += `<p class="intro">${esc(t)}</p>`);
+        g.intro.forEach(t => html += `<p class="intro">${tx(t)}</p>`);
+        if (g.fig) html += `<div class="figwrap grp">${g.fig}</div>`;
         g.items.forEach(q => html += qHtml(q, R[q.id]));
       });
       html += `</div>`;
@@ -134,6 +153,7 @@
     if (res) html += `<div class="card row"><button class="btn" id="again">Νέα προσπάθεια</button><span class="help">Οι απαντήσεις σβήνουν και ξεκινάς από την αρχή.</span></div>`;
     else html += `<div class="card"><button class="btn" id="submit">Υποβολή</button><div class="help" style="margin-top:8px">Μετά την υποβολή βλέπεις τον βαθμό και τις εξηγήσεις. Μπορείς να το ξανακάνεις.</div><div id="sub-err"></div></div>`;
     root.innerHTML = html;
+    typeset();
     if (res) {
       document.getElementById('again').onclick = () => {
         if (!confirm('Να ξεκινήσει νέα προσπάθεια; Οι τωρινές απαντήσεις θα σβηστούν.')) return;
@@ -160,7 +180,7 @@
         return `<button type="button" data-v="${k}" class="${c}" ${r ? 'disabled' : ''}>${v}</button>`; }).join('')}</div>`;
     } else {
       w = q.options.map((o, i) => { let c = 'opt'; if (r) { if (r.right === i) c += ' right'; else if (a === i) c += ' wrong'; }
-        return `<label class="${c}"><input type="radio" name="${q.id}" value="${i}" ${a === i ? 'checked' : ''} ${r ? 'disabled' : ''}><span class="stem">${LET[i]}) ${esc(o)}</span></label>`; }).join('');
+        return `<label class="${c}"><input type="radio" name="${q.id}" value="${i}" ${a === i ? 'checked' : ''} ${r ? 'disabled' : ''}><span class="stem">${LET[i]}) ${tx(o)}</span></label>`; }).join('');
     }
     let fb = '';
     if (r) {
@@ -168,9 +188,9 @@
       const cls = r.ok ? 'ok' : (a === undefined ? 'none' : 'bad');
       const head = r.ok ? '<b class="ok">✓ Σωστά.</b>' : (a === undefined ? `<b>Δεν απάντησες.</b> Σωστό: <b>${right}</b>.` : `<b class="bad">✗ Λάθος.</b> Σωστό: <b>${right}</b>.`);
       const ex = r.ex ? r.ex.charAt(0).toUpperCase() + r.ex.slice(1) : '';
-      fb = `<div class="fb ${cls}">${head}${ex ? ' ' + esc(ex) : ''}</div>`;
+      fb = `<div class="fb ${cls}">${head}${ex ? ' ' + tx(ex) : ''}</div>`;
     }
-    return `<div class="q${r ? ' res' : ''}" id="q-${q.id}" data-q="${q.id}"><div class="stem"><span class="lbl">${q.label}.</span>${esc(q.stem)}</div>${w}${fb}</div>`;
+    return `<div class="q${r ? ' res' : ''}" id="q-${q.id}" data-q="${q.id}">${q.fig ? `<div class="figwrap">${q.fig}</div>` : ''}<div class="stem"><span class="lbl">${q.label}.</span>${tx(q.stem)}</div>${w}${fb}</div>`;
   }
 
   function summaryCard(res) {
