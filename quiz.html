@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="el">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Φυσική Β΄ Λυκείου — Επαναληπτικό quiz</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<script src="config.js?v=3"></script>
+<script>
+(function () { var id = (new URLSearchParams(location.search).get('quiz') || 'epan-dec').replace(/[^a-z0-9-]/g, '');
+  document.write('<script src="quizzes/' + id + '.js?v=1"><\/script>'); })();
+</script>
+<style>
+  :root { --ink:#1d2433; --muted:#5d6678; --line:#dfe3ea; --accent:#1f5fa8; --bg:#f6f7f9; --ok:#1e7f4f; --okbg:#e8f5ee; --bad:#b3261e; --badbg:#fdecea; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: Inter, system-ui, sans-serif; color:var(--ink); background:var(--bg); }
+  header { position: sticky; top:0; z-index:5; background:#fff; border-bottom:1px solid var(--line); padding:10px 16px; display:flex; align-items:center; justify-content:space-between; gap:12px; }
+  header .brand { font-weight:700; font-size:15px; }
+  header .brand small { display:block; font-weight:500; color:var(--muted); font-size:12px; }
+  #progress { font-variant-numeric: tabular-nums; font-weight:700; font-size:15px; padding:4px 10px; border-radius:8px; background:#eef3fa; color:var(--accent); white-space:nowrap; }
+  main { max-width: 820px; margin: 0 auto; padding: 18px 14px 80px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:12px; padding:18px; margin-bottom:16px; }
+  h1 { font-size:22px; margin:0 0 4px; } h2 { font-size:19px; margin:0 0 10px; } h3 { font-size:15px; margin:18px 0 8px; color:var(--muted); text-transform:none; letter-spacing:.2px; }
+  .muted { color:var(--muted); }
+  .sec-title { border-bottom:2px solid var(--ink); padding-bottom:6px; margin-bottom:6px; }
+  .stem, .intro { font-family: "Source Serif 4", Georgia, serif; font-size:17px; line-height:1.55; }
+  .intro { margin: 4px 0 10px; color:#2b3242; }
+  .q { padding: 12px 0; border-top: 1px dashed var(--line); scroll-margin-top: 70px; }
+  .q .lbl { font-weight:700; margin-right:6px; font-family: Inter, sans-serif; font-size:15px; }
+  .opt { display:flex; gap:10px; align-items:flex-start; padding:8px 10px; border:1px solid var(--line); border-radius:8px; margin-top:6px; cursor:pointer; }
+  .opt:hover { background:#f3f6fb; } .opt input { margin-top:5px; }
+  .tf { display:flex; gap:10px; margin-top:8px; }
+  .tf button { border:1px solid var(--line); background:#fff; padding:8px 18px; border-radius:8px; font-size:15px; cursor:pointer; font-family:inherit; }
+  .tf button.on { background:var(--accent); color:#fff; border-color:var(--accent); }
+  .q.res .opt, .q.res .tf button { cursor:default; }
+  .q.res .opt:hover { background:none; }
+  .opt.right, .tf button.right { border-color:var(--ok); background:var(--okbg); }
+  .opt.wrong, .tf button.wrong { border-color:var(--bad); background:var(--badbg); }
+  .tf button.right.on { background:var(--ok); border-color:var(--ok); color:#fff; }
+  .tf button.wrong.on { background:var(--bad); border-color:var(--bad); color:#fff; }
+  .fb { margin-top:8px; padding:8px 12px; border-radius:8px; font-size:15px; line-height:1.5; }
+  .fb.ok { background:var(--okbg); } .fb.bad { background:var(--badbg); } .fb.none { background:#f1f2f4; }
+  .fb b.ok { color:var(--ok); } .fb b.bad { color:var(--bad); }
+  input[type=text] { font-size:17px; padding:8px 10px; border:1px solid #c8ced8; border-radius:8px; font-family:inherit; }
+  .form input { width:100%; margin:4px 0 12px; }
+  .btn { background:var(--accent); color:#fff; border:none; padding:12px 20px; border-radius:10px; font-size:16px; font-weight:600; cursor:pointer; font-family:inherit; }
+  .btn:disabled { opacity:.5; cursor:default; }
+  .btn.ghost { background:#fff; color:var(--accent); border:1px solid var(--accent); }
+  .help { font-size:13px; color:var(--muted); }
+  .result-big { font-size:40px; font-weight:700; color:var(--accent); }
+  .err { background:var(--badbg); color:var(--bad); padding:10px 12px; border-radius:8px; margin-top:10px; }
+  table.sum { width:100%; border-collapse:collapse; font-size:14px; margin-top:6px; }
+  table.sum td, table.sum th { border-bottom:1px solid var(--line); padding:6px; text-align:left; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+  .chip { font-size:13px; padding:3px 8px; border-radius:999px; background:var(--badbg); color:var(--bad); text-decoration:none; font-weight:600; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">νεο επικεντρο · Φυσική Β΄ Λυκείου<small id="hdr-sub">Επαναληπτικό quiz</small></div>
+  <div id="progress" hidden></div>
+</header>
+<main id="root"></main>
+
+<script>
+(function () {
+  const root = document.getElementById('root');
+  const quizId = new URLSearchParams(location.search).get('quiz') || 'epan-dec';
+  const QZ = (window.QUIZZES || {})[quizId];
+  const KEY = 'fysb-quiz-' + quizId;
+  const store = {
+    get() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } },
+    set(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (e) {} }
+  };
+  let S = store.get();          // { name, tmima, startedAt, answers:{}, result, attempts:[{at,correct,total}] }
+  S.answers = S.answers || {}; S.attempts = S.attempts || [];
+
+  function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+  if (!QZ) { root.innerHTML = '<div class="card"><h2>Δεν βρέθηκε το quiz.</h2></div>'; return; }
+  document.getElementById('hdr-sub').textContent = QZ.title;
+  const ALL = []; QZ.sections.forEach(s => s.groups.forEach(g => g.items.forEach(q => ALL.push(q))));
+  const byId = {}; ALL.forEach(q => byId[q.id] = q);
+  const LET = 'αβγδε';
+
+  if (S.name && S.result) return renderQuiz(S.result);
+  if (S.name) return renderQuiz(null);
+  showStart();
+
+  /* ---------- Αρχική οθόνη ---------- */
+  function showStart() {
+    root.innerHTML = `
+      <div class="card">
+        <h1>${esc(QZ.title)}</h1>
+        <div class="muted" style="margin-bottom:14px">${esc(QZ.subtitle)}</div>
+        <p>Το quiz έχει <b>${ALL.length} ερωτήσεις</b> πολλαπλής επιλογής και Σωστό/Λάθος, χωρίς χρονικό όριο.</p>
+        <ul class="help" style="line-height:1.7">
+          <li>Λύνεις στο τετράδιό σου και εδώ διαλέγεις την απάντηση. Στις ερωτήσεις τύπου Θέμα Β γράφεις την αιτιολόγηση στο τετράδιο.</li>
+          <li>Μετά την υποβολή βλέπεις τον βαθμό σου, ποιες απάντησες σωστά και την εξήγηση κάθε ερώτησης.</li>
+          <li>Μπορείς να το ξανακάνεις όσες φορές θέλεις. Ο καθηγητής σου βλέπει κάθε προσπάθεια.</li>
+          <li>Οι απαντήσεις αποθηκεύονται αυτόματα σε αυτή τη συσκευή.</li>
+        </ul>
+        <div class="form" style="margin-top:14px">
+          <label>Ονοματεπώνυμο<input type="text" id="f-name" autocomplete="name" placeholder="π.χ. Γιώργος Παπαδόπουλος"></label>
+          <label>Τμήμα<input type="text" id="f-tmima" placeholder="π.χ. Β1"></label>
+        </div>
+        <button class="btn" id="go">Έναρξη</button>
+        <div id="start-err"></div>
+      </div>`;
+    document.getElementById('go').onclick = () => {
+      const name = document.getElementById('f-name').value.trim().replace(/\s+/g, ' ');
+      const tmima = document.getElementById('f-tmima').value.trim();
+      if (name.split(' ').length < 2) { document.getElementById('start-err').innerHTML = '<div class="err">Γράψε όνομα και επώνυμο.</div>'; return; }
+      S = { name, tmima, startedAt: Date.now(), answers: {}, attempts: S.attempts || [] };
+      store.set(S); renderQuiz(null);
+    };
+  }
+
+  /* ---------- Quiz (και αποτελέσματα, αν res) ---------- */
+  function renderQuiz(res) {
+    const R = {}; if (res) (res.items || []).forEach(it => R[it.id] = it);
+    let html = `<div class="card"><h1>${esc(QZ.title)}</h1><div class="muted">${esc(QZ.subtitle)} · ${esc(S.name)}${S.tmima ? ' · ' + esc(S.tmima) : ''}</div></div>`;
+    if (res) html += summaryCard(res);
+    QZ.sections.forEach(sec => {
+      html += `<div class="card"><h2 class="sec-title">${esc(sec.title)}</h2>`;
+      (sec.intro || []).forEach(t => html += `<p class="intro">${esc(t)}</p>`);
+      sec.groups.forEach(g => {
+        if (g.title) html += `<h3>${esc(g.title)}</h3>`;
+        g.intro.forEach(t => html += `<p class="intro">${esc(t)}</p>`);
+        g.items.forEach(q => html += qHtml(q, R[q.id]));
+      });
+      html += `</div>`;
+    });
+    if (res) html += `<div class="card row"><button class="btn" id="again">Νέα προσπάθεια</button><span class="help">Οι απαντήσεις σβήνουν και ξεκινάς από την αρχή.</span></div>`;
+    else html += `<div class="card"><button class="btn" id="submit">Υποβολή</button><div class="help" style="margin-top:8px">Μετά την υποβολή βλέπεις τον βαθμό και τις εξηγήσεις. Μπορείς να το ξανακάνεις.</div><div id="sub-err"></div></div>`;
+    root.innerHTML = html;
+    if (res) {
+      document.getElementById('again').onclick = () => {
+        if (!confirm('Να ξεκινήσει νέα προσπάθεια; Οι τωρινές απαντήσεις θα σβηστούν.')) return;
+        S.answers = {}; S.result = null; S.startedAt = Date.now(); store.set(S); renderQuiz(null); window.scrollTo(0, 0);
+      };
+      document.getElementById('progress').hidden = false;
+      document.getElementById('progress').textContent = `${res.correct} / ${res.total}`;
+    } else {
+      bind(); progress();
+      document.getElementById('submit').onclick = () => {
+        const empty = ALL.filter(q => S.answers[q.id] === undefined).length;
+        if (!confirm((empty ? 'Έχεις ' + empty + ' αναπάντητες ερωτήσεις. ' : '') + 'Υποβολή;')) return;
+        submit();
+      };
+    }
+  }
+
+  function qHtml(q, r) {
+    const a = S.answers[q.id];
+    let w = '';
+    if (q.type === 'tf') {
+      w = `<div class="tf">${['Σωστό', 'Λάθος'].map(v => { const k = v[0];
+        let c = a === k ? 'on' : ''; if (r) { if (r.right === k) c += ' right'; else if (a === k) c += ' wrong'; }
+        return `<button type="button" data-v="${k}" class="${c}" ${r ? 'disabled' : ''}>${v}</button>`; }).join('')}</div>`;
+    } else {
+      w = q.options.map((o, i) => { let c = 'opt'; if (r) { if (r.right === i) c += ' right'; else if (a === i) c += ' wrong'; }
+        return `<label class="${c}"><input type="radio" name="${q.id}" value="${i}" ${a === i ? 'checked' : ''} ${r ? 'disabled' : ''}><span class="stem">${LET[i]}) ${esc(o)}</span></label>`; }).join('');
+    }
+    let fb = '';
+    if (r) {
+      const right = q.type === 'tf' ? (r.right === 'Σ' ? 'Σωστό' : 'Λάθος') : LET[r.right] + ')';
+      const cls = r.ok ? 'ok' : (a === undefined ? 'none' : 'bad');
+      const head = r.ok ? '<b class="ok">✓ Σωστά.</b>' : (a === undefined ? `<b>Δεν απάντησες.</b> Σωστό: <b>${right}</b>.` : `<b class="bad">✗ Λάθος.</b> Σωστό: <b>${right}</b>.`);
+      const ex = r.ex ? r.ex.charAt(0).toUpperCase() + r.ex.slice(1) : '';
+      fb = `<div class="fb ${cls}">${head}${ex ? ' ' + esc(ex) : ''}</div>`;
+    }
+    return `<div class="q${r ? ' res' : ''}" id="q-${q.id}" data-q="${q.id}"><div class="stem"><span class="lbl">${q.label}.</span>${esc(q.stem)}</div>${w}${fb}</div>`;
+  }
+
+  function summaryCard(res) {
+    const pct = Math.round(100 * res.correct / res.total);
+    const secRows = QZ.sections.map(sec => { const ids = []; sec.groups.forEach(g => g.items.forEach(q => ids.push(q.id)));
+      const ok = ids.filter(id => (res.items.find(it => it.id === id) || {}).ok).length;
+      return `<tr><td>${esc(sec.title)}</td><td>${ok} / ${ids.length}</td></tr>`; }).join('');
+    const wrong = res.items.filter(it => !it.ok);
+    const hist = S.attempts.length > 1 ? `<p class="help">Οι προσπάθειές σου: ${S.attempts.map((t, i) => (i + 1) + 'η: ' + t.correct + '/' + t.total).join(' · ')}</p>` : '';
+    return `<div class="card">
+      <h2>Αποτέλεσμα${res.attempt ? ' · ' + res.attempt + 'η προσπάθεια' : ''}</h2>
+      <div style="display:flex;gap:28px;align-items:baseline;margin:8px 0 12px">
+        <div><div class="result-big">${res.correct} / ${res.total}</div><div class="muted">σωστές</div></div>
+        <div><div class="result-big">${pct}%</div></div>
+      </div>
+      <table class="sum"><tr><th>Ενότητα</th><th>Σωστές</th></tr>${secRows}</table>
+      ${wrong.length ? `<p style="margin:14px 0 0"><b>Για επανάληψη</b> (πάτα για να πας στην ερώτηση):</p><div class="chips">${wrong.map(it => `<a class="chip" href="#q-${it.id}">${byId[it.id] ? byId[it.id].label : it.id}</a>`).join('')}</div>` : '<p class="ok" style="margin-top:12px">Όλα σωστά!</p>'}
+      ${hist}
+      <p class="help">Κάτω από κάθε ερώτηση θα βρεις τη σωστή απάντηση και την εξήγηση.</p>
+    </div>`;
+  }
+
+  function bind() {
+    root.querySelectorAll('.q').forEach(el => {
+      const id = el.dataset.q;
+      el.querySelectorAll('.tf button').forEach(b => b.onclick = () => {
+        el.querySelectorAll('button').forEach(x => x.classList.remove('on')); b.classList.add('on');
+        S.answers[id] = b.dataset.v; store.set(S); progress();
+      });
+      el.querySelectorAll('input[type=radio]').forEach(r => r.onchange = () => { S.answers[id] = Number(r.value); store.set(S); progress(); });
+    });
+  }
+  function progress() {
+    const p = document.getElementById('progress'); p.hidden = false;
+    p.textContent = ALL.filter(q => S.answers[q.id] !== undefined).length + ' / ' + ALL.length;
+  }
+
+  /* ---------- Υποβολή ---------- */
+  let sending = false;
+  async function submit() {
+    if (sending) return; sending = true;
+    const btn = document.getElementById('submit'); btn.disabled = true; btn.textContent = 'Αποστολή…';
+    const payload = { quiz: quizId, name: S.name, tmima: S.tmima, startedAt: S.startedAt, finishedAt: Date.now(), answers: S.answers };
+    try {
+      const r = await fetch(window.EXAM_ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(payload) });
+      const res = await r.json();
+      if (!res.ok) throw new Error(res.error || 'σφάλμα');
+      S.result = res; S.attempts.push({ at: Date.now(), correct: res.correct, total: res.total }); store.set(S);
+      renderQuiz(res); window.scrollTo(0, 0);
+    } catch (e) {
+      sending = false; btn.disabled = false; btn.textContent = 'Υποβολή';
+      document.getElementById('sub-err').innerHTML = '<div class="err">Δεν έγινε η αποστολή (έλεγξε τη σύνδεση στο ίντερνετ) και πάτησε ξανά «Υποβολή». Οι απαντήσεις σου είναι αποθηκευμένες.</div>';
+    }
+  }
+})();
+</script>
+</body>
+</html>
