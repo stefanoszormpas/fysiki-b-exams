@@ -90,7 +90,7 @@ window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] }, output: { linebreaks: 
   const SET = window.QUIZ_SET || { title: 'Επαναληπτικά quiz', subtitle: '', quizzes: [] };
   const STUDENT = 'fysb-quiz-student';
   function student() { try { return JSON.parse(localStorage.getItem(STUDENT)) || {}; } catch (e) { return {}; } }
-  function done(id) { try { const v = JSON.parse(localStorage.getItem('fysb-quiz-' + id)) || {}; return (v.attempts || []).slice(-1)[0]; } catch (e) { return null; } }
+  function done(id) { try { const v = JSON.parse(localStorage.getItem('fysb-quiz-' + id)) || {}; return (v.attempts || []).slice(-1)[0] || (v.already ? {} : null); } catch (e) { return null; } }
   const KEY = 'fysb-quiz-' + quizId;
   const store = {
     get() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } },
@@ -109,6 +109,7 @@ window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] }, output: { linebreaks: 
   const byId = {}; ALL.forEach(q => byId[q.id] = q);
   const LET = 'αβγδε';
 
+  if (S.already) return showAlready();
   if (S.name && S.result) return renderQuiz(S.result);
   if (S.name) return renderQuiz(null);
   showStart();
@@ -117,10 +118,16 @@ window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] }, output: { linebreaks: 
   function showMenu() {
     document.getElementById('hdr-sub').textContent = SET.title;
     root.innerHTML = `<div class="card"><h1>${esc(SET.title)}</h1><div class="muted">${esc(SET.subtitle)}</div>
-      <p>Τρία μικρά quiz, ένα για κάθε ενότητα. Κάνε όποιο θέλεις, με όποια σειρά θέλεις, και ξανά όσες φορές θέλεις.</p></div>
+      <p>Τρία μικρά quiz, ένα για κάθε ενότητα, με όποια σειρά θέλεις. Κάθε quiz το υποβάλλεις <b>μία φορά</b>.</p></div>
       ${SET.quizzes.map(z => { const d = done(z.id);
         return `<a class="card qlink" href="?quiz=${z.id}"><div><b>${esc(z.title)}</b><div class="muted">${z.n} ερωτήσεις</div></div>
-        <span class="${d ? 'ok' : 'muted'}">${d ? 'Τελευταία φορά: ' + d.correct + '/' + d.total : 'Ξεκίνα →'}</span></a>`; }).join('')}`;
+        <span class="${d ? 'ok' : 'muted'}">${d ? 'Υποβλήθηκε' + (d.total ? ': ' + d.correct + '/' + d.total : '') : 'Ξεκίνα →'}</span></a>`; }).join('')}`;
+  }
+  function showAlready() {
+    document.getElementById('progress').hidden = true;
+    root.innerHTML = `<div class="card"><h1>Έχεις ήδη υποβάλει αυτό το quiz</h1><p class="muted">${esc(QZ.title)} · ${esc(S.name || '')}</p>
+      <p>Κάθε quiz υποβάλλεται μόνο μία φορά. Ο καθηγητής σου έχει ήδη τις απαντήσεις σου.</p><div class="row">${nextLinks()}</div></div>`;
+    window.scrollTo(0, 0);
   }
   function nextLinks() {
     const i = SET.quizzes.findIndex(z => z.id === quizId), nx = SET.quizzes[i + 1];
@@ -138,7 +145,7 @@ window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] }, output: { linebreaks: 
         <ul class="help" style="line-height:1.7">
           <li>Λύνεις στο τετράδιό σου και εδώ διαλέγεις την απάντηση. Στις ερωτήσεις τύπου Θέμα Β γράφεις την αιτιολόγηση στο τετράδιο.</li>
           <li>Μετά την υποβολή βλέπεις τον βαθμό σου, ποιες απάντησες σωστά και την εξήγηση κάθε ερώτησης.</li>
-          <li>Μπορείς να το ξανακάνεις όσες φορές θέλεις. Ο καθηγητής σου βλέπει κάθε προσπάθεια.</li>
+          <li><b>Υποβάλλεις μόνο μία φορά.</b> Ο καθηγητής σου λαμβάνει τις απαντήσεις σου.</li>
           <li>Οι απαντήσεις αποθηκεύονται αυτόματα σε αυτή τη συσκευή.</li>
         </ul>
         <div class="form" style="margin-top:14px">
@@ -174,22 +181,18 @@ window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] }, output: { linebreaks: 
       });
       html += `</div>`;
     });
-    if (res) html += `<div class="card row"><button class="btn ghost" id="again">Νέα προσπάθεια</button>${nextLinks()}</div>`;
-    else html += `<div class="card"><button class="btn" id="submit">Υποβολή</button><div class="help" style="margin-top:8px">Μετά την υποβολή βλέπεις τον βαθμό και τις εξηγήσεις. Μπορείς να το ξανακάνεις.</div><div id="sub-err"></div></div>`;
+    if (res) html += `<div class="card row">${nextLinks()}</div>`;
+    else html += `<div class="card"><button class="btn" id="submit">Υποβολή</button><div class="help" style="margin-top:8px">Υποβάλλεις μόνο μία φορά. Μετά την υποβολή βλέπεις τον βαθμό και τις εξηγήσεις, αλλά δεν μπορείς να αλλάξεις τις απαντήσεις σου.</div><div id="sub-err"></div></div>`;
     root.innerHTML = html;
     typeset();
     if (res) {
-      document.getElementById('again').onclick = () => {
-        if (!confirm('Να ξεκινήσει νέα προσπάθεια; Οι τωρινές απαντήσεις θα σβηστούν.')) return;
-        S.answers = {}; S.result = null; S.startedAt = Date.now(); store.set(S); renderQuiz(null); window.scrollTo(0, 0);
-      };
       document.getElementById('progress').hidden = false;
       document.getElementById('progress').textContent = `${res.correct} / ${res.total}`;
     } else {
       bind(); progress();
       document.getElementById('submit').onclick = () => {
         const empty = ALL.filter(q => S.answers[q.id] === undefined).length;
-        if (!confirm((empty ? 'Έχεις ' + empty + ' αναπάντητες ερωτήσεις. ' : '') + 'Υποβολή;')) return;
+        if (!confirm((empty ? 'Έχεις ' + empty + ' αναπάντητες ερωτήσεις. ' : '') + 'Οριστική υποβολή; Δεν θα μπορείς να το ξαναυποβάλεις.')) return;
         submit();
       };
     }
@@ -223,16 +226,14 @@ window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] }, output: { linebreaks: 
       const ok = ids.filter(id => (res.items.find(it => it.id === id) || {}).ok).length;
       return `<tr><td>${esc(sec.title)}</td><td>${ok} / ${ids.length}</td></tr>`; }).join('');
     const wrong = res.items.filter(it => !it.ok);
-    const hist = S.attempts.length > 1 ? `<p class="help">Οι προσπάθειές σου: ${S.attempts.map((t, i) => (i + 1) + 'η: ' + t.correct + '/' + t.total).join(' · ')}</p>` : '';
     return `<div class="card">
-      <h2>Αποτέλεσμα${res.attempt ? ' · ' + res.attempt + 'η προσπάθεια' : ''}</h2>
+      <h2>Αποτέλεσμα</h2>
       <div style="display:flex;gap:28px;align-items:baseline;margin:8px 0 12px">
         <div><div class="result-big">${res.correct} / ${res.total}</div><div class="muted">σωστές</div></div>
         <div><div class="result-big">${pct}%</div></div>
       </div>
       <table class="sum"><tr><th>Ενότητα</th><th>Σωστές</th></tr>${secRows}</table>
       ${wrong.length ? `<p style="margin:14px 0 0"><b>Για επανάληψη</b> (πάτα για να πας στην ερώτηση):</p><div class="chips">${wrong.map(it => `<a class="chip" href="#q-${it.id}">${byId[it.id] ? byId[it.id].label : it.id}</a>`).join('')}</div>` : '<p class="ok" style="margin-top:12px">Όλα σωστά!</p>'}
-      ${hist}
       <p class="help">Κάτω από κάθε ερώτηση θα βρεις τη σωστή απάντηση και την εξήγηση.</p>
       <div class="row" style="margin-top:10px">${nextLinks()}</div>
     </div>`;
@@ -262,6 +263,7 @@ window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] }, output: { linebreaks: 
     try {
       const r = await fetch(window.EXAM_ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(payload) });
       const res = await r.json();
+      if (!res.ok && res.error === 'already') { S.already = true; store.set(S); return showAlready(); }
       if (!res.ok) throw new Error(res.error || 'σφάλμα');
       S.result = res; S.attempts.push({ at: Date.now(), correct: res.correct, total: res.total }); store.set(S);
       renderQuiz(res); window.scrollTo(0, 0);
