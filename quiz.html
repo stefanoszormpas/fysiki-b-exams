@@ -11,8 +11,9 @@ window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] }, output: { linebreaks: 
 <script src="https://cdn.jsdelivr.net/npm/mathjax@4.1.3/tex-chtml.js" async></script>
 <script src="config.js?v=3"></script>
 <script>
-(function () { var id = (new URLSearchParams(location.search).get('quiz') || 'epan-dec').replace(/[^a-z0-9-]/g, '');
-  document.write('<script src="quizzes/' + id + '.js?v=2"><\/script>'); })();
+(function () { var id = (new URLSearchParams(location.search).get('quiz') || '').replace(/[^a-z0-9-]/g, '');
+  document.write('<script src="quizzes/list.js?v=3"><\/script>');
+  if (id) document.write('<script src="quizzes/' + id + '.js?v=3"><\/script>'); })();
 </script>
 <style>
   :root { --ink:#1d2433; --muted:#5d6678; --line:#dfe3ea; --accent:#1f5fa8; --bg:#f6f7f9; --ok:#1e7f4f; --okbg:#e8f5ee; --bad:#b3261e; --badbg:#fdecea; }
@@ -69,6 +70,9 @@ window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] }, output: { linebreaks: 
   .chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
   .chip { font-size:13px; padding:3px 8px; border-radius:999px; background:var(--badbg); color:var(--bad); text-decoration:none; font-weight:600; }
   .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  a.btn { text-decoration:none; display:inline-block; }
+  a.qlink { display:flex; justify-content:space-between; align-items:center; gap:12px; text-decoration:none; color:inherit; }
+  a.qlink:hover { border-color:var(--accent); }
 </style>
 </head>
 <body>
@@ -81,8 +85,12 @@ window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] }, output: { linebreaks: 
 <script>
 (function () {
   const root = document.getElementById('root');
-  const quizId = new URLSearchParams(location.search).get('quiz') || 'epan-dec';
+  const quizId = new URLSearchParams(location.search).get('quiz') || '';
   const QZ = (window.QUIZZES || {})[quizId];
+  const SET = window.QUIZ_SET || { title: 'Επαναληπτικά quiz', subtitle: '', quizzes: [] };
+  const STUDENT = 'fysb-quiz-student';
+  function student() { try { return JSON.parse(localStorage.getItem(STUDENT)) || {}; } catch (e) { return {}; } }
+  function done(id) { try { const v = JSON.parse(localStorage.getItem('fysb-quiz-' + id)) || {}; return (v.attempts || []).slice(-1)[0]; } catch (e) { return null; } }
   const KEY = 'fysb-quiz-' + quizId;
   const store = {
     get() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } },
@@ -95,7 +103,7 @@ window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] }, output: { linebreaks: 
   /* κείμενο με LaTeX: ασφαλές HTML, αλλά τα \( \) μένουν για το MathJax (< > μέσα σε math → \lt \gt) */
   function tx(s) { return esc(String(s).replace(/\\\(([\s\S]*?)\\\)/g, (m, b) => '\\(' + b.replace(/</g, '\\lt ').replace(/>/g, '\\gt ') + '\\)')); }
   function typeset() { if (window.MathJax && MathJax.typesetPromise) { MathJax.typesetClear && MathJax.typesetClear([root]); MathJax.typesetPromise([root]).catch(() => {}); } else setTimeout(typeset, 300); }
-  if (!QZ) { root.innerHTML = '<div class="card"><h2>Δεν βρέθηκε το quiz.</h2></div>'; return; }
+  if (!QZ) return showMenu();
   document.getElementById('hdr-sub').textContent = QZ.title;
   const ALL = []; QZ.sections.forEach(s => s.groups.forEach(g => g.items.forEach(q => ALL.push(q))));
   const byId = {}; ALL.forEach(q => byId[q.id] = q);
@@ -105,13 +113,28 @@ window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] }, output: { linebreaks: 
   if (S.name) return renderQuiz(null);
   showStart();
 
+  /* ---------- Κατάλογος quiz ---------- */
+  function showMenu() {
+    document.getElementById('hdr-sub').textContent = SET.title;
+    root.innerHTML = `<div class="card"><h1>${esc(SET.title)}</h1><div class="muted">${esc(SET.subtitle)}</div>
+      <p>Τρία μικρά quiz, ένα για κάθε ενότητα. Κάνε όποιο θέλεις, με όποια σειρά θέλεις, και ξανά όσες φορές θέλεις.</p></div>
+      ${SET.quizzes.map(z => { const d = done(z.id);
+        return `<a class="card qlink" href="?quiz=${z.id}"><div><b>${esc(z.title)}</b><div class="muted">${z.n} ερωτήσεις</div></div>
+        <span class="${d ? 'ok' : 'muted'}">${d ? 'Τελευταία φορά: ' + d.correct + '/' + d.total : 'Ξεκίνα →'}</span></a>`; }).join('')}`;
+  }
+  function nextLinks() {
+    const i = SET.quizzes.findIndex(z => z.id === quizId), nx = SET.quizzes[i + 1];
+    return (nx ? `<a class="btn" href="?quiz=${nx.id}">Επόμενο: ${esc(nx.title.replace(/^.*— /, ''))}</a>` : '') + `<a class="btn ghost" href="quiz.html">Όλα τα quiz</a>`;
+  }
+
   /* ---------- Αρχική οθόνη ---------- */
   function showStart() {
+    const st = student();
     root.innerHTML = `
       <div class="card">
         <h1>${esc(QZ.title)}</h1>
         <div class="muted" style="margin-bottom:14px">${tx(QZ.subtitle)}</div>
-        <p>Το quiz έχει <b>${ALL.length} ερωτήσεις</b> πολλαπλής επιλογής και Σωστό/Λάθος, χωρίς χρονικό όριο.</p>
+        <p>Το quiz έχει <b>${ALL.length} ερωτήσεις</b> πολλαπλής επιλογής και Σωστό/Λάθος, χωρίς χρονικό όριο. <a href="quiz.html">Όλα τα quiz</a></p>
         <ul class="help" style="line-height:1.7">
           <li>Λύνεις στο τετράδιό σου και εδώ διαλέγεις την απάντηση. Στις ερωτήσεις τύπου Θέμα Β γράφεις την αιτιολόγηση στο τετράδιο.</li>
           <li>Μετά την υποβολή βλέπεις τον βαθμό σου, ποιες απάντησες σωστά και την εξήγηση κάθε ερώτησης.</li>
@@ -119,8 +142,8 @@ window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] }, output: { linebreaks: 
           <li>Οι απαντήσεις αποθηκεύονται αυτόματα σε αυτή τη συσκευή.</li>
         </ul>
         <div class="form" style="margin-top:14px">
-          <label>Ονοματεπώνυμο<input type="text" id="f-name" autocomplete="name" placeholder="π.χ. Γιώργος Παπαδόπουλος"></label>
-          <label>Τμήμα<input type="text" id="f-tmima" placeholder="π.χ. Β1"></label>
+          <label>Ονοματεπώνυμο<input type="text" id="f-name" autocomplete="name" placeholder="π.χ. Γιώργος Παπαδόπουλος" value="${esc(st.name || '')}"></label>
+          <label>Τμήμα<input type="text" id="f-tmima" placeholder="π.χ. Β1" value="${esc(st.tmima || '')}"></label>
         </div>
         <button class="btn" id="go">Έναρξη</button>
         <div id="start-err"></div>
@@ -130,6 +153,7 @@ window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] }, output: { linebreaks: 
       const tmima = document.getElementById('f-tmima').value.trim();
       if (name.split(' ').length < 2) { document.getElementById('start-err').innerHTML = '<div class="err">Γράψε όνομα και επώνυμο.</div>'; return; }
       S = { name, tmima, startedAt: Date.now(), answers: {}, attempts: S.attempts || [] };
+      try { localStorage.setItem(STUDENT, JSON.stringify({ name, tmima })); } catch (e) {}
       store.set(S); renderQuiz(null);
     };
   }
@@ -150,7 +174,7 @@ window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] }, output: { linebreaks: 
       });
       html += `</div>`;
     });
-    if (res) html += `<div class="card row"><button class="btn" id="again">Νέα προσπάθεια</button><span class="help">Οι απαντήσεις σβήνουν και ξεκινάς από την αρχή.</span></div>`;
+    if (res) html += `<div class="card row"><button class="btn ghost" id="again">Νέα προσπάθεια</button>${nextLinks()}</div>`;
     else html += `<div class="card"><button class="btn" id="submit">Υποβολή</button><div class="help" style="margin-top:8px">Μετά την υποβολή βλέπεις τον βαθμό και τις εξηγήσεις. Μπορείς να το ξανακάνεις.</div><div id="sub-err"></div></div>`;
     root.innerHTML = html;
     typeset();
@@ -210,6 +234,7 @@ window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] }, output: { linebreaks: 
       ${wrong.length ? `<p style="margin:14px 0 0"><b>Για επανάληψη</b> (πάτα για να πας στην ερώτηση):</p><div class="chips">${wrong.map(it => `<a class="chip" href="#q-${it.id}">${byId[it.id] ? byId[it.id].label : it.id}</a>`).join('')}</div>` : '<p class="ok" style="margin-top:12px">Όλα σωστά!</p>'}
       ${hist}
       <p class="help">Κάτω από κάθε ερώτηση θα βρεις τη σωστή απάντηση και την εξήγηση.</p>
+      <div class="row" style="margin-top:10px">${nextLinks()}</div>
     </div>`;
   }
 
