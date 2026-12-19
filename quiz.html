@@ -12,8 +12,8 @@ window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] }, output: { linebreaks: 
 <script src="config.js?v=3"></script>
 <script>
 (function () { var id = (new URLSearchParams(location.search).get('quiz') || '').replace(/[^a-z0-9-]/g, '');
-  document.write('<script src="quizzes/list.js?v=3"><\/script>');
-  if (id) document.write('<script src="quizzes/' + id + '.js?v=3"><\/script>'); })();
+  document.write('<script src="quizzes/list.js?v=4"><\/script>');
+  if (id) document.write('<script src="quizzes/' + id + '.js?v=4"><\/script>'); })();
 </script>
 <style>
   :root { --ink:#1d2433; --muted:#5d6678; --line:#dfe3ea; --accent:#1f5fa8; --bg:#f6f7f9; --ok:#1e7f4f; --okbg:#e8f5ee; --bad:#b3261e; --badbg:#fdecea; }
@@ -73,6 +73,7 @@ window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] }, output: { linebreaks: 
   a.btn { text-decoration:none; display:inline-block; }
   a.qlink { display:flex; justify-content:space-between; align-items:center; gap:12px; text-decoration:none; color:inherit; }
   a.qlink:hover { border-color:var(--accent); }
+  .qlink.locked { opacity:.65; }
 </style>
 </head>
 <body>
@@ -90,6 +91,8 @@ window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] }, output: { linebreaks: 
   const SET = window.QUIZ_SET || { title: 'Επαναληπτικά quiz', subtitle: '', quizzes: [] };
   const STUDENT = 'fysb-quiz-student';
   function student() { try { return JSON.parse(localStorage.getItem(STUDENT)) || {}; } catch (e) { return {}; } }
+  function isOpen(o) { return !o || Date.now() >= Date.parse(o); }
+  function opensText(o) { try { return new Date(o).toLocaleDateString('el-GR', { weekday: 'long', day: 'numeric', month: 'numeric', timeZone: 'Europe/Athens' }); } catch (e) { return o; } }
   function done(id) { try { const v = JSON.parse(localStorage.getItem('fysb-quiz-' + id)) || {}; return (v.attempts || []).slice(-1)[0] || (v.already ? {} : null); } catch (e) { return null; } }
   const KEY = 'fysb-quiz-' + quizId;
   const store = {
@@ -111,6 +114,7 @@ window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] }, output: { linebreaks: 
 
   if (S.already) return showAlready();
   if (S.name && S.result) return renderQuiz(S.result);
+  if (!isOpen(QZ.opens)) return showNotYet();
   if (S.name) return renderQuiz(null);
   showStart();
 
@@ -120,8 +124,15 @@ window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] }, output: { linebreaks: 
     root.innerHTML = `<div class="card"><h1>${esc(SET.title)}</h1><div class="muted">${esc(SET.subtitle)}</div>
       <p>Τρία μικρά quiz, ένα για κάθε ενότητα, με όποια σειρά θέλεις. Κάθε quiz το υποβάλλεις <b>μία φορά</b>.</p></div>
       ${SET.quizzes.map(z => { const d = done(z.id);
+        if (!d && !isOpen(z.opens)) return `<div class="card qlink locked"><div><b>${esc(z.title)}</b><div class="muted">${z.n} ερωτήσεις</div></div>
+        <span class="muted">Ανοίγει ${esc(opensText(z.opens))}</span></div>`;
         return `<a class="card qlink" href="?quiz=${z.id}"><div><b>${esc(z.title)}</b><div class="muted">${z.n} ερωτήσεις</div></div>
         <span class="${d ? 'ok' : 'muted'}">${d ? 'Υποβλήθηκε' + (d.total ? ': ' + d.correct + '/' + d.total : '') : 'Ξεκίνα →'}</span></a>`; }).join('')}`;
+  }
+  function showNotYet() {
+    root.innerHTML = `<div class="card"><h1>${esc(QZ.title)}</h1><p class="muted">${tx(QZ.subtitle)}</p>
+      <p><b>Το quiz ανοίγει ${esc(opensText(QZ.opens))}.</b> Μέχρι τότε κάνε επανάληψη στη θεωρία και στα παραδείγματα του βιβλίου.</p>
+      <div class="row"><a class="btn ghost" href="quiz.html">Όλα τα quiz</a></div></div>`;
   }
   function showAlready() {
     document.getElementById('progress').hidden = true;
@@ -264,6 +275,8 @@ window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] }, output: { linebreaks: 
       const r = await fetch(window.EXAM_ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(payload) });
       const res = await r.json();
       if (!res.ok && res.error === 'already') { S.already = true; store.set(S); return showAlready(); }
+      if (!res.ok && res.error === 'notyet') { sending = false; btn.disabled = false; btn.textContent = 'Υποβολή';
+        document.getElementById('sub-err').innerHTML = '<div class="err">Το quiz δεν έχει ανοίξει ακόμα. Ανοίγει ' + esc(opensText(res.opens || QZ.opens)) + '. Οι απαντήσεις σου είναι αποθηκευμένες.</div>'; return; }
       if (!res.ok) throw new Error(res.error || 'σφάλμα');
       S.result = res; S.attempts.push({ at: Date.now(), correct: res.correct, total: res.total }); store.set(S);
       renderQuiz(res); window.scrollTo(0, 0);
